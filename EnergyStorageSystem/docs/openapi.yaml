@@ -1,0 +1,415 @@
+openapi: 3.0.3
+
+info:
+  title: Energy Storage System API
+  version: 1.0.0
+  description: >
+    REST API системи диспетчеризації видачі мобільних
+    накопичувачів енергії за готовністю.
+
+servers:
+  - url: http://localhost:3000
+    description: Локальний сервер розробки
+
+tags:
+  - name: Units
+    description: Управління накопичувачами енергії
+  - name: Users
+    description: Управління користувачами
+  - name: Reservations
+    description: Управління бронюваннями
+  - name: Telemetry
+    description: Робота з телеметричними показниками
+  - name: Maintenance
+    description: Управління технічним обслуговуванням
+
+paths:
+  /api/units:
+    get:
+      tags: [Units]
+      summary: Отримати список накопичувачів
+      responses:
+        '200':
+          description: Список накопичувачів отримано
+    post:
+      tags: [Units]
+      summary: Створити накопичувач
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitInput'
+      responses:
+        '201':
+          description: Накопичувач створено
+        '400':
+          description: Некоректні дані
+
+  /api/units/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Units]
+      summary: Отримати накопичувач за ID
+      responses:
+        '200':
+          description: Накопичувач знайдено
+        '404':
+          description: Накопичувач не знайдено
+    put:
+      tags: [Units]
+      summary: Оновити накопичувач
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitInput'
+      responses:
+        '200':
+          description: Накопичувач оновлено
+        '404':
+          description: Накопичувач не знайдено
+    delete:
+      tags: [Units]
+      summary: Видалити накопичувач
+      responses:
+        '204':
+          description: Накопичувач видалено
+        '404':
+          description: Накопичувач не знайдено
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: Отримати список користувачів
+      responses:
+        '200':
+          description: Список користувачів отримано
+    post:
+      tags: [Users]
+      summary: Створити користувача
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '201':
+          description: Користувача створено
+        '400':
+          description: Некоректні дані
+        '409':
+          description: Користувач із таким email вже існує
+
+  /api/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Users]
+      summary: Отримати користувача за ID
+      responses:
+        '200':
+          description: Користувача знайдено
+        '404':
+          description: Користувача не знайдено
+    put:
+      tags: [Users]
+      summary: Оновити користувача
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: Користувача оновлено
+        '404':
+          description: Користувача не знайдено
+    delete:
+      tags: [Users]
+      summary: Видалити користувача
+      responses:
+        '204':
+          description: Користувача видалено
+        '409':
+          description: Неможливо видалити користувача через пов'язані записи
+
+  /api/reservations:
+    get:
+      tags: [Reservations]
+      summary: Отримати список бронювань
+      responses:
+        '200':
+          description: Список бронювань отримано
+    post:
+      tags: [Reservations]
+      summary: Створити бронювання
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationInput'
+      responses:
+        '201':
+          description: Бронювання створено
+        '400':
+          description: Некоректні дані
+
+  /api/reservations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Reservations]
+      summary: Отримати бронювання за ID
+      responses:
+        '200':
+          description: Бронювання знайдено
+        '404':
+          description: Бронювання не знайдено
+    put:
+      tags: [Reservations]
+      summary: Оновити бронювання
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationUpdate'
+      responses:
+        '200':
+          description: Бронювання оновлено
+        '404':
+          description: Бронювання не знайдено
+    delete:
+      tags: [Reservations]
+      summary: Видалити бронювання
+      responses:
+        '204':
+          description: Бронювання видалено
+        '404':
+          description: Бронювання не знайдено
+
+  /api/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Отримати список показників телеметрії
+      responses:
+        '200':
+          description: Показники отримано
+    post:
+      tags: [Telemetry]
+      summary: Передати показники телеметрії
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryInput'
+      responses:
+        '201':
+          description: Показники збережено
+        '400':
+          description: Некоректні дані
+
+  /api/telemetry/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Telemetry]
+      summary: Отримати показник за ID
+      responses:
+        '200':
+          description: Показник знайдено
+        '404':
+          description: Показник не знайдено
+
+  /api/maintenance:
+    get:
+      tags: [Maintenance]
+      summary: Отримати список завдань обслуговування
+      responses:
+        '200':
+          description: Список завдань отримано
+    post:
+      tags: [Maintenance]
+      summary: Створити завдання обслуговування
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceInput'
+      responses:
+        '201':
+          description: Завдання створено
+        '400':
+          description: Некоректні дані
+
+  /api/maintenance/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Maintenance]
+      summary: Отримати завдання за ID
+      responses:
+        '200':
+          description: Завдання знайдено
+        '404':
+          description: Завдання не знайдено
+    put:
+      tags: [Maintenance]
+      summary: Оновити завдання обслуговування
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceUpdate'
+      responses:
+        '200':
+          description: Завдання оновлено
+        '404':
+          description: Завдання не знайдено
+    delete:
+      tags: [Maintenance]
+      summary: Видалити завдання обслуговування
+      responses:
+        '204':
+          description: Завдання видалено
+        '404':
+          description: Завдання не знайдено
+
+components:
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      description: Унікальний ідентифікатор запису
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    UnitInput:
+      type: object
+      required: [inventoryCode, model, capacityWh, voltageV]
+      properties:
+        inventoryCode:
+          type: string
+        model:
+          type: string
+        capacityWh:
+          type: number
+        voltageV:
+          type: number
+        status:
+          type: string
+          enum: [AVAILABLE, RESERVED, ISSUED, MAINTENANCE, UNAVAILABLE]
+
+    UserInput:
+      type: object
+      required: [fullName, email, password]
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum: [STUDENT, LECTURER, LAB_STAFF, ADMIN]
+
+    UserUpdate:
+      type: object
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum: [STUDENT, LECTURER, LAB_STAFF, ADMIN]
+
+    ReservationInput:
+      type: object
+      required: [userId, unitId, startAt, endAt]
+      properties:
+        userId:
+          type: integer
+        unitId:
+          type: integer
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+
+    ReservationUpdate:
+      type: object
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED, CANCELLED, COMPLETED]
+
+    TelemetryInput:
+      type: object
+      required: [unitId, temperatureC, voltageV]
+      properties:
+        unitId:
+          type: integer
+        temperatureC:
+          type: number
+        voltageV:
+          type: number
+
+    MaintenanceInput:
+      type: object
+      required: [unitId, createdById, description]
+      properties:
+        unitId:
+          type: integer
+        createdById:
+          type: integer
+        assignedToId:
+          type: integer
+          nullable: true
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, CRITICAL]
+
+    MaintenanceUpdate:
+      type: object
+      properties:
+        assignedToId:
+          type: integer
+          nullable: true
+        description:
+          type: string
+        status:
+          type: string
+          enum: [OPEN, IN_PROGRESS, COMPLETED, CANCELLED]
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, CRITICAL]

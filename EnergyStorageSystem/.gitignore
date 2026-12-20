@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.dump
+# AI agents configuration
+.agents/
+.claude/
+.cursor/
+.devin/

@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  LECTURER
+  LAB_STAFF
+  ADMIN
+}
+
+enum UnitStatus {
+  AVAILABLE
+  RESERVED
+  ISSUED
+  MAINTENANCE
+  UNAVAILABLE
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum MaintenanceStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MaintenancePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  fullName     String
+  email        String        @unique
+  passwordHash String
+  role         UserRole      @default(STUDENT)
+  createdAt    DateTime      @default(now())
+
+  reservations   Reservation[]
+  issuedRecords  IssueRecord[] @relation("Borrower")
+  processedIssues IssueRecord[] @relation("Issuer")
+  maintenanceTasks MaintenanceTask[] @relation("TaskCreator")
+  assignedTasks    MaintenanceTask[] @relation("TaskAssignee")
+}
+
+model EnergyStorageUnit {
+  id             Int        @id @default(autoincrement())
+  inventoryCode  String     @unique
+  model          String
+  capacityWh     Float
+  voltageV       Float
+  status         UnitStatus @default(AVAILABLE)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  reservations    Reservation[]
+  issueRecords    IssueRecord[]
+  telemetryReadings TelemetryReading[]
+  maintenanceTasks MaintenanceTask[]
+}
+
+model Reservation {
+  id          Int               @id @default(autoincrement())
+  userId      Int
+  unitId      Int
+  startAt     DateTime
+  endAt       DateTime
+  status      ReservationStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+
+  user User              @relation(fields: [userId], references: [id])
+  unit EnergyStorageUnit @relation(fields: [unitId], references: [id])
+
+  issueRecord IssueRecord?
+}
+
+model IssueRecord {
+  id           Int      @id @default(autoincrement())
+  reservationId Int?    @unique
+  unitId       Int
+  borrowerId   Int
+  issuerId     Int
+  issuedAt     DateTime @default(now())
+  dueAt        DateTime
+  returnedAt   DateTime?
+
+  reservation Reservation?     @relation(fields: [reservationId], references: [id])
+  unit        EnergyStorageUnit @relation(fields: [unitId], references: [id])
+  borrower    User              @relation("Borrower", fields: [borrowerId], references: [id])
+  issuer      User              @relation("Issuer", fields: [issuerId], references: [id])
+}
+
+model TelemetryReading {
+  id          Int      @id @default(autoincrement())
+  unitId      Int
+  temperatureC Float
+  voltageV    Float
+  recordedAt  DateTime @default(now())
+
+  unit EnergyStorageUnit @relation(fields: [unitId], references: [id])
+}
+
+model MaintenanceTask {
+  id          Int                @id @default(autoincrement())
+  unitId      Int
+  createdById Int
+  assignedToId Int?
+  description String
+  status      MaintenanceStatus @default(OPEN)
+  priority    MaintenancePriority @default(MEDIUM)
+  createdAt   DateTime           @default(now())
+  completedAt DateTime?
+
+  unit      EnergyStorageUnit @relation(fields: [unitId], references: [id])
+  createdBy User              @relation("TaskCreator", fields: [createdById], references: [id])
+  assignedTo User?            @relation("TaskAssignee", fields: [assignedToId], references: [id])
+}

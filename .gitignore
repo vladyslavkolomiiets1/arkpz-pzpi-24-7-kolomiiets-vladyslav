@@ -1,0 +1,26 @@
+﻿# Dependencies
+**/node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Database backups
+*.dump
+*.sql.gz
+
+# AI agents configuration
+.agents/
+.claude/
+.cursor/
+.devin/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Generated code
+**/generated/
