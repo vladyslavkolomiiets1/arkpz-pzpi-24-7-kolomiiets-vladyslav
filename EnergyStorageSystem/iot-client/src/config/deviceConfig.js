@@ -1,6 +1,6 @@
 const deviceConfig = {
   // Ідентифікатор накопичувача в базі даних
-  unitId: 3,
+  unitId: 1,
 
   // Інтервал генерації телеметрії (мс)
   intervalMs: 5000,
@@ -22,7 +22,8 @@ const deviceConfig = {
   },
 
   // Адреса REST API
-  apiUrl: "http://localhost:3000/api/telemetry",
+  apiUrl:
+  process.env.API_URL || "http://localhost:3000/api/telemetry",
 };
 
 // Перевірка конфігурації IoT-клієнта
