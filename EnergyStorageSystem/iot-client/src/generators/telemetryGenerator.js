@@ -1,5 +1,3 @@
-import deviceConfig from "../config/deviceConfig.js";
-
 // Генерація випадкового числа в заданому діапазоні
 const randomValue = (min, max, decimals = 1) => {
   const value = Math.random() * (max - min) + min;
@@ -7,8 +5,8 @@ const randomValue = (min, max, decimals = 1) => {
   return Number(value.toFixed(decimals));
 };
 
-// Генерація показників температури та напруги
-const generateTelemetry = () => {
+// Генерація показників для конкретного накопичувача
+const generateTelemetry = (deviceConfig) => {
   const temperatureC = randomValue(
     deviceConfig.temperature.min,
     deviceConfig.temperature.max

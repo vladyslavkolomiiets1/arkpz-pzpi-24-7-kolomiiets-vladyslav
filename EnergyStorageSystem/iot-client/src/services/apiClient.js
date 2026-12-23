@@ -1,7 +1,5 @@
-import deviceConfig from "../config/deviceConfig.js";
-
 // Передавання телеметрії на сервер
-const sendTelemetry = async (telemetry) => {
+const sendTelemetry = async (telemetry, deviceConfig) => {
   try {
     const response = await fetch(deviceConfig.apiUrl, {
       method: "POST",

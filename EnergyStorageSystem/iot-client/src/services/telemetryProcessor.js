@@ -1,7 +1,4 @@
-import deviceConfig from "../config/deviceConfig.js";
-
-// Зберігання останніх п'яти вимірювань
-const telemetryHistory = [];
+const telemetryHistories = new Map();
 
 const HISTORY_LIMIT = 5;
 
@@ -13,10 +10,9 @@ const calculateAverage = (values) => {
 };
 
 // Визначення стану накопичувача
-const determineStatus = (temperatureC, voltageV) => {
+const determineStatus = (temperatureC, voltageV, deviceConfig) => {
   const { temperature, voltage } = deviceConfig;
 
-  // Перевірка критичних показників
   if (
     temperatureC >= temperature.critical ||
     voltageV < voltage.min ||
@@ -25,7 +21,6 @@ const determineStatus = (temperatureC, voltageV) => {
     return "CRITICAL";
   }
 
-  // Перевірка попереджувальних показників
   if (
     temperatureC >= temperature.warning ||
     voltageV < voltage.warningMin ||
@@ -38,7 +33,7 @@ const determineStatus = (temperatureC, voltageV) => {
 };
 
 // Обробка одного вимірювання
-const processTelemetry = (telemetry) => {
+const processTelemetry = (telemetry, deviceConfig) => {
   if (
     !telemetry ||
     !Number.isFinite(telemetry.temperatureC) ||
@@ -47,18 +42,24 @@ const processTelemetry = (telemetry) => {
     throw new Error("Invalid telemetry data for processing");
   }
 
-  // Додаємо нове вимірювання до історії
+  const unitId = deviceConfig.unitId;
+
+  // Отримуємо або створюємо історію конкретного накопичувача
+  if (!telemetryHistories.has(unitId)) {
+    telemetryHistories.set(unitId, []);
+  }
+
+  const telemetryHistory = telemetryHistories.get(unitId);
+
   telemetryHistory.push({
     temperatureC: telemetry.temperatureC,
     voltageV: telemetry.voltageV,
   });
 
-  // Залишаємо тільки останні п'ять вимірювань
   if (telemetryHistory.length > HISTORY_LIMIT) {
     telemetryHistory.shift();
   }
 
-  // Розраховуємо середні значення
   const averageTemperature = calculateAverage(
     telemetryHistory.map((item) => item.temperatureC)
   );
@@ -67,10 +68,10 @@ const processTelemetry = (telemetry) => {
     telemetryHistory.map((item) => item.voltageV)
   );
 
-  // Визначаємо стан за поточними показниками
   const status = determineStatus(
     telemetry.temperatureC,
-    telemetry.voltageV
+    telemetry.voltageV,
+    deviceConfig
   );
 
   return {

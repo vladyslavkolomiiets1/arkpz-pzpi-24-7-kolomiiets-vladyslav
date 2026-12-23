@@ -1,46 +1,62 @@
-const deviceConfig = {
-  // Ідентифікатор накопичувача в базі даних
-  unitId: 1,
+const apiUrl =
+  process.env.API_URL || "http://localhost:3000/api/telemetry";
 
-  // Інтервал генерації телеметрії (мс)
-  intervalMs: 5000,
+// Конфігурації накопичувачів, для яких працює IoT-симуляція
+export const deviceConfigs = [
+  {
+    unitId: 1,
+    intervalMs: 5000,
 
-  // Налаштування температури
-  temperature: {
-    min: 20,
-    max: 55,
-    warning: 40,
-    critical: 50,
+    temperature: {
+      min: 20,
+      max: 55,
+      warning: 40,
+      critical: 50,
+    },
+
+    voltage: {
+      min: 190,
+      max: 250,
+      warningMin: 210,
+      warningMax: 230,
+    },
+
+    apiUrl,
   },
+  {
+    unitId: 2,
+    intervalMs: 5000,
 
-  // Налаштування напруги
-  voltage: {
-    min: 190,
-    max: 250,
-    warningMin: 210,
-    warningMax: 230,
+    temperature: {
+      min: 20,
+      max: 55,
+      warning: 40,
+      critical: 50,
+    },
+
+    voltage: {
+      min: 190,
+      max: 250,
+      warningMin: 210,
+      warningMax: 230,
+    },
+
+    apiUrl,
   },
+];
 
-  // Адреса REST API
-  apiUrl:
-  process.env.API_URL || "http://localhost:3000/api/telemetry",
-};
-
-// Перевірка конфігурації IoT-клієнта
+// Перевірка конфігурації окремого пристрою
 export const validateDeviceConfig = (config) => {
   const errors = [];
 
-  // Перевірка ідентифікатора накопичувача
   if (!Number.isInteger(config.unitId) || config.unitId <= 0) {
     errors.push("unitId повинен бути додатним цілим числом");
   }
 
-  // Перевірка інтервалу генерації
   if (!Number.isInteger(config.intervalMs) || config.intervalMs <= 0) {
     errors.push("intervalMs повинен бути додатним цілим числом");
   }
 
-  // Перевірка налаштувань температури
   const { temperature, voltage } = config;
 
   if (
@@ -51,22 +67,16 @@ export const validateDeviceConfig = (config) => {
     !Number.isFinite(temperature.critical)
   ) {
     errors.push("Некоректні параметри температури");
-  } else {
-    if (
-      !(
-        temperature.min <
-        temperature.warning &&
-        temperature.warning <
-        temperature.critical &&
-        temperature.critical <
-        temperature.max
-      )
-    ) {
-      errors.push("Некоректний порядок температурних порогів");
-    }
+  } else if (
+    !(
+      temperature.min < temperature.warning &&
+      temperature.warning < temperature.critical &&
+      temperature.critical < temperature.max
+    )
+  ) {
+    errors.push("Некоректний порядок температурних порогів");
   }
 
-  // Перевірка налаштувань напруги
   if (
     !voltage ||
     !Number.isFinite(voltage.min) ||
@@ -75,22 +85,16 @@ export const validateDeviceConfig = (config) => {
     !Number.isFinite(voltage.warningMax)
   ) {
     errors.push("Некоректні параметри напруги");
-  } else {
-    if (
-      !(
-        voltage.min <
-        voltage.warningMin &&
-        voltage.warningMin <
-        voltage.warningMax &&
-        voltage.warningMax <
-        voltage.max
-      )
-    ) {
-      errors.push("Некоректний порядок порогів напруги");
-    }
+  } else if (
+    !(
+      voltage.min < voltage.warningMin &&
+      voltage.warningMin < voltage.warningMax &&
+      voltage.warningMax < voltage.max
+    )
+  ) {
+    errors.push("Некоректний порядок порогів напруги");
   }
 
-  // Перевірка адреси API
   try {
     const url = new URL(config.apiUrl);
 
@@ -106,5 +110,3 @@ export const validateDeviceConfig = (config) => {
     errors,
   };
 };
-
-export default deviceConfig;

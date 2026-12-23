@@ -3,42 +3,58 @@ import processTelemetry from "./services/telemetryProcessor.js";
 import sendTelemetry from "./services/apiClient.js";
 import logger from "./utils/logger.js";
 
-import deviceConfig, {
+import {
+  deviceConfigs,
   validateDeviceConfig,
 } from "./config/deviceConfig.js";
 
 let isRunning = false;
-let intervalId = null;
+const intervalIds = new Map();
 
-// Один цикл генерації та передавання телеметрії
-const runTelemetryCycle = async () => {
+// Один цикл генерації та передавання телеметрії для конкретного пристрою
+const runTelemetryCycle = async (deviceConfig) => {
   try {
-    // Генерація показників
-    const telemetry = generateTelemetry();
-
-    logger.info("Згенеровано показники телеметрії", telemetry);
-
-    // Обробка показників
-    const processedTelemetry = processTelemetry(telemetry);
+    const telemetry = generateTelemetry(deviceConfig);
 
     logger.info(
-      `Стан накопичувача: ${processedTelemetry.status}`,
+      `Згенеровано показники для накопичувача ${deviceConfig.unitId}`,
+      telemetry
+    );
+
+    const processedTelemetry = processTelemetry(
+      telemetry,
+      deviceConfig
+    );
+
+    logger.info(
+      `Стан накопичувача ${deviceConfig.unitId}: ${processedTelemetry.status}`,
       {
         averageTemperature: processedTelemetry.averageTemperature,
         averageVoltage: processedTelemetry.averageVoltage,
       }
     );
 
-    // Передавання телеметрії на сервер
-    const result = await sendTelemetry(processedTelemetry);
+    const result = await sendTelemetry(
+      processedTelemetry,
+      deviceConfig
+    );
 
     if (result.success) {
-      logger.info("Телеметрію успішно передано на сервер", result.data);
+      logger.info(
+        `Телеметрію накопичувача ${deviceConfig.unitId} успішно передано на сервер`,
+        result.data
+      );
     } else {
-      logger.error("Помилка передавання телеметрії", result.error);
+      logger.error(
+        `Помилка передавання телеметрії накопичувача ${deviceConfig.unitId}`,
+        result.error
+      );
     }
   } catch (error) {
-    logger.error("Помилка циклу обробки телеметрії", error.message);
+    logger.error(
+      `Помилка циклу накопичувача ${deviceConfig.unitId}`,
+      error.message
+    );
   }
 };
 
@@ -49,36 +65,51 @@ const startClient = async () => {
     return;
   }
 
-  // Перевірка конфігурації
-  const validation = validateDeviceConfig(deviceConfig);
+  // Перевірка конфігурацій усіх пристроїв
+  let hasErrors = false;
 
-  if (!validation.valid) {
-    logger.error("Помилки конфігурації IoT-клієнта:");
+  for (const deviceConfig of deviceConfigs) {
+    const validation = validateDeviceConfig(deviceConfig);
 
-    validation.errors.forEach((error) => {
-      logger.error(error);
-    });
+    if (!validation.valid) {
+      hasErrors = true;
 
+      logger.error(
+        `Помилки конфігурації накопичувача ${deviceConfig.unitId}:`
+      );
+
+      validation.errors.forEach((error) => {
+        logger.error(error);
+      });
+    }
+  }
+
+  if (hasErrors) {
     return;
   }
 
   isRunning = true;
 
-  logger.info("Конфігурацію IoT-клієнта перевірено успішно");
+  logger.info("Конфігурації IoT-пристроїв перевірено успішно");
+  logger.info(`Кількість пристроїв: ${deviceConfigs.length}`);
   logger.info("IoT-клієнт запущено");
-  logger.info(`Ідентифікатор накопичувача: ${deviceConfig.unitId}`);
-  logger.info(`Інтервал передавання: ${deviceConfig.intervalMs} мс`);
 
-  // Виконуємо перший цикл одразу
-  await runTelemetryCycle();
+  // Запуск окремого циклу для кожного пристрою
+  for (const deviceConfig of deviceConfigs) {
+    logger.info(
+      `Накопичувач ${deviceConfig.unitId}: інтервал ${deviceConfig.intervalMs} мс`
+    );
 
-  // Повторюємо цикл через заданий інтервал
-  if (isRunning) {
-    intervalId = setInterval(() => {
+    // Перший цикл виконується одразу
+    runTelemetryCycle(deviceConfig);
+
+    const intervalId = setInterval(() => {
       if (isRunning) {
-        runTelemetryCycle();
+        runTelemetryCycle(deviceConfig);
       }
     }, deviceConfig.intervalMs);
+
+    intervalIds.set(deviceConfig.unitId, intervalId);
   }
 };
 
@@ -90,10 +121,11 @@ const stopClient = () => {
 
   isRunning = false;
 
-  if (intervalId !== null) {
+  for (const intervalId of intervalIds.values()) {
     clearInterval(intervalId);
-    intervalId = null;
   }
+
+  intervalIds.clear();
 
   logger.info("IoT-клієнт зупинено");
 };
