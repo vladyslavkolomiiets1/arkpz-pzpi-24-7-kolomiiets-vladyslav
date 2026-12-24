@@ -23,6 +23,15 @@ const reservationDetails = {
       status: true,
     },
   },
+
+  issueRecord: {
+  select: {
+    id: true,
+    issuedAt: true,
+    dueAt: true,
+    returnedAt: true,
+  },
+},
 };
 
 // Статуси, які блокують інші бронювання.

@@ -1,49 +1,30 @@
 const apiUrl =
   process.env.API_URL || "http://localhost:3000/api/telemetry";
 
-// Конфігурації накопичувачів, для яких працює IoT-симуляція
-export const deviceConfigs = [
-  {
-    unitId: 1,
-    intervalMs: 5000,
+// Інтервал перевірки списку пристроїв
+export const DEVICE_SYNC_INTERVAL = 10000;
 
-    temperature: {
-      min: 20,
-      max: 55,
-      warning: 40,
-      critical: 50,
-    },
+// Створення конфігурації для накопичувача з бази даних
+export const createDeviceConfig = (unit) => ({
+  unitId: unit.id,
+  intervalMs: 5000,
 
-    voltage: {
-      min: 190,
-      max: 250,
-      warningMin: 210,
-      warningMax: 230,
-    },
-
-    apiUrl,
+  temperature: {
+    min: 20,
+    max: 55,
+    warning: 40,
+    critical: 50,
   },
-  {
-    unitId: 2,
-    intervalMs: 5000,
 
-    temperature: {
-      min: 20,
-      max: 55,
-      warning: 40,
-      critical: 50,
-    },
-
-    voltage: {
-      min: 190,
-      max: 250,
-      warningMin: 210,
-      warningMax: 230,
-    },
-
-    apiUrl,
+  voltage: {
+    min: 190,
+    max: 250,
+    warningMin: 210,
+    warningMax: 230,
   },
-];
+
+  apiUrl,
+});
 
 // Перевірка конфігурації окремого пристрою
 export const validateDeviceConfig = (config) => {

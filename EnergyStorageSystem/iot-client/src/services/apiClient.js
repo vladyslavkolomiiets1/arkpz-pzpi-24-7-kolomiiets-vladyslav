@@ -1,4 +1,3 @@
-// Передавання телеметрії на сервер
 const sendTelemetry = async (telemetry, deviceConfig) => {
   try {
     const response = await fetch(deviceConfig.apiUrl, {

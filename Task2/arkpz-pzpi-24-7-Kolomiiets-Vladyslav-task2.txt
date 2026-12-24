@@ -1,0 +1,231 @@
+ЛАБОРАТОРНА РОБОТА №2. РОЗРОБКА БАЗИ ДАНИХ ДЛЯ СЕРВЕРНОЇ ЧАСТИНИ ПРОГРАМНОЇ СИСТЕМИ ТА ПРИКЛАДНОГО ПРОГРАМНОГО ІНТЕРФЕЙСУ (API)
+Посилання на відео: https://youtu.be/lOPX1Zo0Qhs
+Посилання на GitHub: https://github.com/vladyslavkolomiiets1/arkpz-pzpi-24-7-kolomiiets-vladyslav
+Мета: розробити базу даних для серверної частини  програмної системи та прикладного програмного інтерфейсу.
+1. Опис інженерних рішень
+1.1. Архітектура серверної частини
+Серверна частина EnergyStorageSystem реалізована на Node.js із використанням Express.js. Файл src/server.js створює HTTP-сервер, підключає middleware та реєструє маршрути функціональних модулів. Маршрути передають запити до контролерів; контролери перевіряють вхідні дані й формують HTTP-відповіді; сервіси реалізують бізнес-логіку та звернення до бази даних.
+Для взаємодії з клієнтами використовується REST API, а дані передаються у форматі JSON. Middleware cors() обробляє крос-доменні запити, а express.json() розбирає JSON-тіло запиту. Основні ресурси: /api/units, /api/users, /api/reservations, /api/telemetry, /api/maintenance та /api/issues.
+1.2. Використані технології
+Технологія	Призначення
+Node.js	Середовище виконання серверного JavaScript-коду.
+Express.js	Створення HTTP-сервера, маршрутизація та обробка запитів.
+Prisma ORM	Доступ до моделей PostgreSQL та виконання CRUD-операцій.
+PostgreSQL	Реляційна база даних для зберігання даних системи.
+pg та @prisma/adapter-pg	Підключення Prisma до PostgreSQL через адаптер.
+bcryptjs	Хешування паролів перед збереженням у базі даних.
+CORS та dotenv	Обробка крос-доменних запитів і завантаження параметрів середовища.
+
+1.3. Організація взаємодії з базою даних
+Модель даних описана у prisma/schema.prisma. Для сутностей визначено поля, первинні ключі, унікальні обмеження, перелічувані типи та зв’язки. Prisma Client використовується сервісним рівнем для виконання findMany, findUnique, create, update та delete.
+Для пов’язаних операцій, які мають виконуватися узгоджено, використовуються транзакції prisma.$transaction. Наприклад, створення запису видачі та зміна статусу накопичувача на ISSUED виконуються в одній транзакції. Повернення накопичувача оновлює запис видачі, статус пристрою та статус бронювання.
+1.4. Реалізовані бізнес-правила
+Для бронювань перевіряється існування користувача та накопичувача, коректність часового інтервалу, доступність пристрою та відсутність перетину з іншими активними бронюваннями. Дозволені переходи: PENDING – APPROVED, REJECTED або CANCELLED; APPROVED – CANCELLED або COMPLETED.
+Під час видачі дозволяється використовувати лише підтверджене бронювання та доступний накопичувач. Створення запису видачі змінює статус накопичувача на ISSUED. Під час повернення фіксується дата повернення, накопичувач переводиться в AVAILABLE, а пов’язане бронювання – у COMPLETED.
+Для технічного обслуговування передбачені статуси OPEN, IN_PROGRESS, COMPLETED та CANCELLED, а також пріоритети LOW, MEDIUM, HIGH і CRITICAL. Створення завдання переводить накопичувач у MAINTENANCE. Після завершення або скасування завдання пристрій повертається до AVAILABLE, якщо не залишилося інших активних завдань.
+Для користувачів реалізовано ролі STUDENT, LECTURER, LAB_STAFF та ADMIN. Пароль перед записом у базу даних хешується за допомогою bcryptjs. У сервісах видачі та технічного обслуговування перевіряється роль LAB_STAFF або ADMIN для відповідних операцій.
+2. Специфікація REST API
+Базовий шлях API у локальному середовищі: http://localhost:3000. Параметр :id передається в URL. Запити POST і PUT використовують JSON.
+2.1. Накопичувачі – /api/units
+Метод і маршрут	Призначення	Дані запиту / результат
+GET /api/units	Отримати всі накопичувачі	Масив записів.
+GET /api/units/:id	Отримати накопичувач	Параметр id; один запис.
+POST /api/units	Створити накопичувач	inventoryCode, model, capacityWh, voltageV; HTTP 201.
+PUT /api/units/:id	Оновити накопичувач	inventoryCode, model, capacityWh, voltageV та/або status.
+DELETE /api/units/:id	Видалити накопичувач	Параметр id; HTTP 204.
+
+2.2. Користувачі – /api/users
+Метод і маршрут	Призначення	Дані запиту / результат
+GET /api/users	Отримати всіх користувачів	Масив без passwordHash.
+GET /api/users/:id	Отримати користувача	Параметр id; один запис.
+POST /api/users	Створити користувача	fullName, email, password, необов’язкова role; HTTP 201.
+PUT /api/users/:id	Оновити користувача	Необов’язкові fullName, email, password, role.
+DELETE /api/users/:id	Видалити користувача	Параметр id; HTTP 204.
+
+2.3. Бронювання – /api/reservations
+Метод і маршрут	Призначення	Дані запиту / результат
+GET /api/reservations	Отримати всі бронювання	Масив із даними користувача та накопичувача.
+GET /api/reservations/:id	Отримати бронювання	Параметр id; один запис.
+POST /api/reservations	Створити бронювання	userId, unitId, startAt, endAt; HTTP 201.
+PUT /api/reservations/:id	Оновити бронювання	startAt, endAt та/або status; дати змінюються лише для PENDING.
+DELETE /api/reservations/:id	Видалити бронювання	Дозволено для PENDING, REJECTED або CANCELLED; HTTP 204.
+
+2.4. Телеметрія – /api/telemetry
+Метод і маршрут	Призначення	Дані запиту / результат
+GET /api/telemetry	Отримати всі записи	Масив записів із даними накопичувача.
+GET /api/telemetry/:id	Отримати запис	Параметр id; один запис.
+POST /api/telemetry	Створити запис	unitId, temperatureC, voltageV; HTTP 201.
+
+2.5. Технічне обслуговування – /api/maintenance
+Метод і маршрут	Призначення	Дані запиту / результат
+GET /api/maintenance	Отримати всі завдання	Масив завдань із даними пристрою, автора та виконавця.
+GET /api/maintenance/:id	Отримати завдання	Параметр id; один запис.
+POST /api/maintenance	Створити завдання	unitId, createdById, description; optional assignedToId, priority; HTTP 201.
+PUT /api/maintenance/:id	Оновити завдання	description, status, priority та/або assignedToId.
+DELETE /api/maintenance/:id	Видалити завдання	Видалення за бізнес-правилами; повертає запис.
+
+2.6. Видача та повернення – /api/issues
+Метод і маршрут	Призначення	Дані запиту / результат
+GET /api/issues	Отримати всі записи видачі	Масив із даними позичальника, працівника та пристрою.
+GET /api/issues/:id	Отримати запис видачі	Параметр id; один запис.
+POST /api/issues	Оформити видачу	reservationId, issuerId, dueAt; HTTP 201.
+POST /api/issues/:id/return	Зареєструвати повернення	Параметр id; оновлює returnedAt і пов’язані статуси.
+
+2.7. Службові маршрути
+Метод і маршрут	Призначення	Результат
+GET /	Перевірка доступності API	JSON-повідомлення про роботу API.
+GET /api/health	Перевірка підключення до БД	status OK і database Connected; при помилці HTTP 500.
+
+2.8. Формат запитів і відповідей
+Приклад JSON-тіла запиту для створення накопичувача:
+{
+  "inventoryCode": "ESS-001",
+  "model": "PowerBank Test 1000",
+  "capacityWh": 1000,
+  "voltageV": 220
+}
+Успішне створення повертає HTTP 201 і JSON із записом; читання або оновлення – зазвичай HTTP 200; успішне видалення деяких ресурсів – HTTP 204 без тіла. Основні коди помилок: 400 – некоректні дані; 403 – заборонена бізнес-операція; 404 – запис не знайдено; 409 – конфлікт або порушення бізнес-правила; 500 – внутрішня помилка сервера.
+3. Фрагменти програмного коду
+3.1. Підключення серверної частини до PostgreSQL
+У src/config/prisma.js створюється Prisma Client з адаптером PostgreSQL. Рядок підключення береться зі змінної середовища DATABASE_URL.
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+ 
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+});
+const prisma = new PrismaClient({ adapter });
+export default prisma;
+3.2. Операції сервісного рівня з БД
+Сервіс накопичувачів використовує Prisma Client для читання, створення, оновлення та видалення записів.
+import prisma from "../config/prisma.js";
+ 
+export const getAllUnits = async () =>
+  prisma.energyStorageUnit.findMany({
+    orderBy: { id: "asc" },
+  });
+ 
+export const getUnitById = async (id) =>
+  prisma.energyStorageUnit.findUnique({ where: { id } });
+ 
+export const createUnit = async (data) =>
+  prisma.energyStorageUnit.create({ data });
+ 
+export const updateUnit = async (id, data) =>
+  prisma.energyStorageUnit.update({ where: { id }, data });
+ 
+export const deleteUnit = async (id) =>
+  prisma.energyStorageUnit.delete({ where: { id } });
+3.3. Обробка запитів клієнтів контролером
+Контролер отримує дані з req.body або параметри з req.params, перевіряє їх і викликає сервіс. Під час створення накопичувача перевіряються обов’язкові поля та додатність числових характеристик.
+export const createUnit = async (req, res) => {
+  try {
+    const { inventoryCode, model, capacityWh, voltageV } = req.body;
+    if (
+      !inventoryCode || !model ||
+      !Number.isFinite(capacityWh) || capacityWh <= 0 ||
+      !Number.isFinite(voltageV) || voltageV <= 0
+    ) {
+      return res.status(400).json({ error: "Invalid unit data" });
+    }
+    const unit = await unitService.createUnit({
+      inventoryCode, model, capacityWh, voltageV,
+    });
+    res.status(201).json(unit);
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        error: "Inventory code already exists",
+      });
+    }
+    res.status(500).json({ error: "Failed to create unit" });
+  }
+};
+3.4. Підключення маршрутів до Express-сервера
+Файл src/server.js підключає middleware та окремі маршрутизатори для кожного ресурсу.
+app.use(cors());
+app.use(express.json());
+app.use("/api/units", unitRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/reservations", reservationRoutes);
+app.use("/api/telemetry", telemetryRoutes);
+app.use("/api/maintenance", maintenanceRoutes);
+app.use("/api/issues", issueRoutes);
+3.5. Приклад маршрутизації ресурсу
+import { Router } from "express";
+import * as unitController from "../controllers/unitController.js";
+const router = Router();
+router.get("/", unitController.getUnits);
+router.get("/:id", unitController.getUnit);
+router.post("/", unitController.createUnit);
+router.put("/:id", unitController.updateUnit);
+router.delete("/:id", unitController.deleteUnit);
+export default router;
+4. Графічні ілюстрації та модель даних
+4.1. UML-діаграма прецедентів серверної частини
+UML-діаграма прецедентів відображає акторів системи та сценарії взаємодії із серверною частиною: перегляд і керування накопичувачами, бронювання, видачу та повернення, перегляд телеметрії й керування завданнями обслуговування.
+ 
+4.2. ER-діаграма
+ER-діаграма відображає сутності реляційної моделі, ключові атрибути та зв’язки. Основними сутностями є User, EnergyStorageUnit, Reservation, IssueRecord, TelemetryReading і MaintenanceTask. Зовнішні ключі пов’язують бронювання з користувачами та накопичувачами, видачу – з бронюванням, пристроями та користувачами, а телеметрію й завдання обслуговування – з відповідними накопичувачами.
+ 
+5. Висновок
+У межах лабораторної роботи реалізовано серверну частину EnergyStorageSystem на Node.js та Express.js із використанням Prisma ORM і PostgreSQL. Створено REST API для керування накопичувачами, користувачами, бронюваннями, видачею та поверненням, телеметрією й технічним обслуговуванням. Реалізовано перевірку вхідних даних, обробку помилок і бізнес-правила. Взаємодію API з клієнтом перевірено за допомогою Thunder Client, а структуру БД описано моделями Prisma та графічними діаграмами.
+
+Тестування
+1. Операція POST – створення накопичувача
+ 
+2. Операція GET – отримання накопичувачів
+ 
+3. Операція GET – отримання одного накопичувача
+ 
+4. Операція PUT – оновлення накопичувача
+ 
+5. Операція DELETE – видалення накопичувача
+ 
+
+
+Користувач
+1. POST – створення користувача
+ 
+2. GET – отримання всіх користувачів
+ 
+ 
+3. GET – отримання одного користувача
+ 
+4. PUT – оновлення користувача
+ 
+5. DELETE – видалення користувача
+ 
+Резервування 
+1. POST – створення бронювання
+ 
+2. GET – отримання всіх бронювань
+ 
+3. GET – отримання одного бронювання
+ 
+4. PUT – оновлення бронювання
+ 
+5. DELETE – видалення бронювання
+ 
+
+Телеметрія 
+2. GET – отримання всієї телеметрії
+ 
+3. GET – отримання конкретного запису
+ 
+ 
+Задачі
+1. POST - створення задачі
+ 
+2. GET - отримання всіх задач
+ 
+3. GET - отримання задачі за ID
+ 
+4. PUT - оновлення задачі
+ 
+5. DELETE - видалення задачі
+ 
+API
+ 
+перевірка Client – Server
+ 
